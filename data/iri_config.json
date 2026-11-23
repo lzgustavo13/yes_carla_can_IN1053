@@ -1,0 +1,41 @@
+{
+  "iri": {
+    "w_curv": 0.33,
+    "w_ttc": 0.34,
+    "w_can": 0.33,
+    "warning": 0.30,
+    "critical": 0.60
+  },
+  "advisory": {
+    "time_constant_seconds": 0.5,
+    "release_ratio": 0.9
+  },
+  "curv": {
+    "yaw_at_full_steer": 30.0,
+    "tolerance_deg_s": 6.0,
+    "saturation_error_deg_s": 40.0
+  },
+  "ttc": {
+    "critical_seconds": 0.7,
+    "safe_seconds": 4.0,
+    "min_closing_m_s": 0.25,
+    "max_abs_azimuth_deg": 12.0
+  },
+  "can": {
+    "window_seconds": 1.0,
+    "events_to_saturate": 12,
+    "severity": {
+      "frequency_exceeded": 0.65,
+      "unknown_id_or_format": 0.80,
+      "invalid_frame": 0.90,
+      "source_not_allowlisted": 0.90,
+      "source_denied": 0.95,
+      "send_failed": 0.75
+    },
+    "fallback_severity": 0.50,
+    "block_severity": 0.95
+  },
+  "output_interval_seconds": 0.25,
+  "sensor_max_age_seconds": 0.50,
+  "curv_max_skew_seconds": 0.20
+}
