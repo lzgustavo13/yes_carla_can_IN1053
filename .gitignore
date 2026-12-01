@@ -46,6 +46,7 @@ dist/
 /results/**/current_run.txt
 /results/can_defense_virtual/
 /results/virtual_*/
+/results/reproduction/
 *.tmp
 *.temp
 *.swp

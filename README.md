@@ -39,89 +39,82 @@ abaixo de 90% deles. A suavização reduz avisos breves e pode atrasar a
 sinalização de uma aproximação rápida. Os parâmetros experimentais ficam em
 [data/iri_config.json](data/iri_config.json).
 
-## Como reproduzir
+## Reprodução rápida (offline)
 
-### 1. Instale e ative o ambiente
+Se `n4s_env` já estiver preparado, execute `./3_reproduce_results.sh` na raiz
+do projeto. O script usa o ambiente ativo ou localiza `n4s_env` pelo Conda.
 
-Para o laboratório ao vivo, use Linux x86_64 (Ubuntu/Debian), acesso a `sudo`,
-sessão gráfica e GPU com Vulkan. O instalador prepara as ferramentas CAN,
-o ambiente Conda `n4s_env` com Python 3.9 e o servidor CARLA 0.9.15.
+Para preparar apenas a reprodução offline em Linux, instale o Conda e
+execute os comandos abaixo uma vez, com acesso à internet para obter os
+pacotes. Se o ambiente já existir, pule a criação.
 
 ```bash
-git clone https://github.com/lzgustavo13/yes_carla_can_IN1053.git yes-carla-can
-cd yes-carla-can
+conda create -n n4s_env python=3.9
+conda activate n4s_env
+python -m pip install -c requirements.txt python-can cantools matplotlib pytest
+./3_reproduce_results.sh
+```
+
+O script roda com o CARLA fechado, sem GPU, acesso à internet, `sudo` ou
+interfaces CAN ativas. Os testes usam dados sintéticos, barramentos em
+memória e simulações de chamadas do sistema. As análises leem a
+[captura de referência](results/can_defense_performance/20261014_160808/).
+
+Cada execução cria `results/reproduction/AAAAMMDD_HHMMSS_<sufixo>/`. O
+`resumo.txt` lista as etapas, as contagens dos testes, os arquivos gerados e
+os logs de diagnóstico. O código de saída é `1` se alguma etapa falhar.
+As demais etapas continuam quando suas dependências estão disponíveis.
+
+| Saída | Conteúdo |
+|---|---|
+| `testes_*.log` | Testes de Replay, Fabrication, Privacy Leakage, gateway CAN e IRI. |
+| `can_defense/comparison.{png,json}` | Gráfico e relatório geral dos quatro cenários. |
+| `can_defense/comparison_vcan1.{png,json}` | Comparação em `vcan1` entre `MONITOR` e `PROTECT`. |
+| `iri/can_*.csv` | IRI instantâneo e alerta suavizado nos quatro logs de decisões do gateway. |
+| `privacy_leakage.log` | Disponibilidade do CSV GNSS e da imagem da trajetória versionados. |
+
+Na análise offline, só a pista CAN está disponível. Na captura normal o IRI
+fica em `0,000` e em `PROTECT` chega a `0,330`. Os CSVs de condução normal e
+de aproximação do obstáculo registram medições feitas ao vivo no simulador.
+Veja os [resultados de referência](#resultados-e-evidências).
+
+## Demonstrações no simulador
+
+### 1. Prepare o laboratório ao vivo
+
+Use Linux x86_64 (Ubuntu/Debian), acesso a `sudo`, sessão gráfica e GPU com
+Vulkan. O instalador prepara as ferramentas CAN, o ambiente Conda e o
+servidor CARLA 0.9.15. Execute na raiz do projeto.
+
+```bash
 ./0_install_dependencies.sh
 ```
 
-Se você já clonou o projeto, comece pelo instalador. Se o Conda acabou de
-ser instalado, abra outro terminal. Quem quiser apenas
-rodar o passo 2 pode preparar o ambiente com `conda create -n n4s_env python=3.9`
-e instalar [requirements.txt](requirements.txt) com `python -m pip install -r requirements.txt`
-após ativá-lo, dispensando o download do servidor CARLA.
-
-Nos terminais que executarem comandos Python, ative o ambiente na raiz do projeto.
+Se o Conda acabou de ser instalado, abra outro terminal. Ative o ambiente
+em cada terminal que executar comandos Python.
 
 ```bash
 conda activate "${CONDA_ENV_NAME:-n4s_env}"
-python -c 'import can, cantools, matplotlib; print("Dependências OK")'
 ```
 
-Se aparecer `No module named 'can'`, confira se o terminal está no `n4s_env`.
-O pacote `python-can` é importado como `can`.
+### 2. Rode o IRI ao vivo
 
-### 2. Confira os resultados gravados e rode os testes
-
-Execute na raiz com o Conda ativo. Os comandos leem a
-[captura de referência](results/can_defense_performance/20261014_160808/)
-e salvam os novos CSVs e o relatório em uma pasta separada. Este passo
-funciona com o CARLA fechado e sem interfaces CAN ativas.
-
-```bash
-CAPTURA="results/can_defense_performance/20261014_160808"
-mkdir -p results/iri
-RUN_DIR="$(mktemp -d results/iri/entrega_XXXXXX)"
-
-python scripts/can_defense_report.py \
-  "$CAPTURA/normal" "$CAPTURA/unprotected" "$CAPTURA/monitor" "$CAPTURA/protect" \
-  --output "$RUN_DIR/defesa.png"
-
-python iri_monitor_module.py --offline --advisory \
-  --gateway-log "$CAPTURA/normal/decisions.csv" --output "$RUN_DIR/can_normal.csv"
-python iri_monitor_module.py --offline --advisory \
-  --gateway-log "$CAPTURA/protect/decisions.csv" --output "$RUN_DIR/can_protect.csv"
-
-ls -lh "$RUN_DIR"
-```
-
-Compare as saídas com os [resultados de referência](#resultados-e-evidências).
-O IRI fica em `0,000` na captura normal e chega a `0,330` em `PROTECT`.
-As pistas de direção e radar ficam indisponíveis nesse modo offline.
-
-O comando abaixo verifica Replay, Fabrication e Privacy Leakage com quadros
-e barramentos simulados e testa a política do gateway e o IRI.
-
-```bash
-python -m pytest -q tests/test_replay_attack.py tests/test_fake_data_fabrication.py \
-  tests/test_privacy_leakage.py tests/test_can_gateway.py tests/test_gateway_topology.py \
-  tests/test_iri.py tests/test_iri_monitor.py
-```
-
-### 3. Rode o IRI ao vivo
-
-No **terminal 1**, inicie o ambiente na raiz do projeto e aguarde as janelas
-do cliente e dos controles abrirem. Se já estiver rodando, mantenha-o aberto.
+No **terminal 1**, inicie o ambiente na raiz do projeto e aguarde a abertura
+das janelas do cliente e dos controles.
 
 ```bash
 ./1_up_environment.sh --performance
 ```
 
-No **terminal 2**, use a mesma sessão Conda e a pasta `RUN_DIR` do passo 2.
-Com o radar desligado, rode o primeiro comando e dirija em trecho livre.
+No **terminal 2**, com o Conda ativo, crie uma pasta para a demonstração.
+Com o radar desligado, rode a primeira análise e dirija em trecho livre.
 Na janela de controles, **W** acelera, **S** freia e **A/D** viram. Depois,
 ative o radar com **G** na janela do cliente CARLA e rode o segundo comando.
 Aproxime-se em linha reta de um obstáculo no simulador e freie antes do contato.
 
 ```bash
+mkdir -p results/iri
+RUN_DIR="$(mktemp -d "results/iri/demo_$(date +%Y%m%d_%H%M%S)_XXXXXX")"
 python iri_monitor_module.py --advisory --duration 30 --output "$RUN_DIR/normal.csv"
 python iri_monitor_module.py --advisory --duration 30 --output "$RUN_DIR/obstaculo.csv"
 ```
@@ -131,14 +124,15 @@ veja `ttc_seconds`, `r_ttc`, `risk_level` e `advisory_level`. As contagens
 dependem do percurso. O monitor imprime o caminho escolhido e acrescenta
 um sufixo quando o CSV já existe.
 
-### 4. Conecte a defesa ao IRI ao vivo
+### 3. Conecte a defesa ao IRI ao vivo
 
 No **terminal 3**, com o Conda ativo e o laboratório aberto, inicie apenas um
 gateway. Aguarde `READY` e copie o caminho mostrado em `log=`.
 
 ```bash
-GATEWAY_LOG="results/iri/gateway_$(date +%Y%m%d_%H%M%S).csv"
-sudo "$CONDA_PREFIX/bin/python" security_gateway_module.py --mode PROTECT --log "$GATEWAY_LOG"
+mkdir -p results/iri
+GATEWAY_DIR="$(mktemp -d "results/iri/gateway_$(date +%Y%m%d_%H%M%S)_XXXXXX")"
+sudo "$CONDA_PREFIX/bin/python" security_gateway_module.py --mode PROTECT --log "$GATEWAY_DIR/decisions.csv"
 ```
 
 No **terminal 2**, substitua o caminho abaixo pelo CSV do gateway. Deixe o radar
@@ -146,12 +140,22 @@ ligado se quiser verificar as três fontes na mesma execução.
 
 ```bash
 python iri_monitor_module.py --advisory --duration 30 \
-  --gateway-log "results/iri/gateway_AAAAmmdd_HHMMSS.csv" \
+  --gateway-log "results/iri/gateway_AAAAMMDD_HHMMSS_sufixo/decisions.csv" \
   --output "$RUN_DIR/tres_pistas.csv"
 ```
 
 Confira `curv_available`, `ttc_available` e `can_available` no CSV. Com
 tráfego normal, `r_can=0` é esperado mesmo quando `can_available=True`.
+
+### 4. Registre a trajetória GNSS do simulador
+
+No **terminal 2**, com o CARLA aberto, execute a captura passiva e dirija
+por 30 segundos. O comando grava `gnss.csv` e `gnss_route.png` na pasta da
+demonstração.
+
+```bash
+./scripts/demo_privacy_leakage.sh --output "$RUN_DIR/gnss.csv"
+```
 
 ### 5. Encerre o laboratório
 
